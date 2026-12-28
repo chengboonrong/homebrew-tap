@@ -1,0 +1,37 @@
+name: Update Printer Simulator
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-printer-simulator
+
+jobs:
+  update:
+    if: github.repository == 'chengboonrong/homebrew-tap' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify the latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/update-printer-simulator.py
+
+      - name: Publish the cask if it changed
+        run: |
+          cask=Casks/printer-simulator.rb
+          if git diff --quiet -- "$cask"; then
+            echo "No cask changes to publish."
+            exit 0
+          fi
+          version=$(awk -F'"' '/^  version / {print $2}' "$cask")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update Printer Simulator to $version" -- "$cask"
+          git push origin HEAD:main
